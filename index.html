@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kontraciklički Alokator Portfelja - Moderna Verzija</title>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@300;400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #121829;
+            --bg-card: #1a2035;
+            --text-primary: #e8edf4;
+            --text-secondary: #9ba3b4;
+            --accent-bull: #2ecc71;
+            --accent-bear: #e74c3c;
+            --accent-neutral: #f39c12;
+            --border: #2a3651;
+            --glow-green: rgba(46, 204, 113, 0.15);
+            --glow-red: rgba(231, 76, 60, 0.15);
+            --glow-yellow: rgba(243, 156, 18, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Crimson Pro', serif;
+            background: linear-gradient(135deg, #0a0e1a 0%, #1a1f35 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 2rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(46, 204, 113, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(231, 76, 60, 0.03) 0%, transparent 50%);
+            animation: backgroundShift 20s ease-in-out infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes backgroundShift {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-5%, -5%); }
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 300;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, var(--accent-bull), var(--accent-neutral));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Tab Navigation */
+        .tab-nav {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .tab-button {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            padding: 0.75rem 2rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button:hover {
+            border-color: var(--accent-bull);
+            color: var(--text-primary);
+            transform: translateY(-2px);
+        }
+
+        .tab-button.active {
+            background: var(--accent-bull);
+            border-color: var(--accent-bull);
+            color: var(--bg-primary);
+            font-weight: 500;
+            box-shadow: 0 0 20px var(--glow-green);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Info Boxes */
+        .info-banner {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary));
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent-bull);
+            padding: 2rem;
+            border-radius: 12px;
+            margin: 2rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .info-banner::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 0% 50%, var(--glow-green), transparent 50%);
+            opacity: 0.1;
+            pointer-events: none;
+        }
+
+        .info-banner h3 {
+            color: var(--accent-bull);
+            font-size: 1.4rem;
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        .info-banner p {
+            line-height: 1.8;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+        }
+
+        .info-banner strong {
+            color: var(--text-primary);
+        }
+
+        .warning-banner {
+            border-left-color: var(--accent-neutral);
+        }
+
+        .warning-banner::before {
+            background: radial-gradient(circle at 0% 50%, var(--glow-yellow), transparent 50%);
+        }
+
+        .warning-banner h3 {
+            color: var(--accent-neutral);
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        /* Composite Score Display */
+        .score-hero {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 3rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            margin: 2rem 0;
+            grid-column: 1 / -1;
+        }
+
+        .score-hero::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 50% 0%, var(--glow-green), transparent 70%);
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        .score-hero-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .score-hero-value {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 5rem;
+            font-weight: 700;
+            color: var(--accent-bull);
+            text-shadow: 0 0 40px var(--glow-green);
+            margin: 1rem 0;
+            position: relative;
+            z-index: 1;
+            line-height: 1;
+        }
+
+        .score-hero-description {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-top: 1rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .score-interpretation {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 2rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .score-marker {
+            text-align: center;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .score-marker-value {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .score-marker-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .marker-fear { color: var(--accent-bull); }
+        .marker-neutral { color: var(--accent-neutral); }
+        .marker-greed { color: var(--accent-bear); }
+
+        /* Allocation Display */
+        .allocation-section {
+            grid-column: 1 / -1;
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin: 2rem 0;
+        }
+
+        .allocation-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .allocation-header h2 {
+            font-size: 1.8rem;
+            color: var(--accent-bull);
+            margin-bottom: 0.5rem;
+            font-weight: 400;
+        }
+
+        .allocation-visual {
+            display: flex;
+            height: 80px;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 2rem 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            border: 2px solid var(--border);
+        }
+
+        .alloc-risky, .alloc-safe {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 1.3rem;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .alloc-risky {
+            background: linear-gradient(135deg, var(--accent-bull), #27ae60);
+            color: var(--bg-primary);
+        }
+
+        .alloc-safe {
+            background: linear-gradient(135deg, var(--accent-neutral), #e67e22);
+            color: var(--bg-primary);
+        }
+
+        .allocation-numbers {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .allocation-box {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .allocation-box:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .allocation-box.risky {
+            border-color: var(--accent-bull);
+        }
+
+        .allocation-box.safe {
+            border-color: var(--accent-neutral);
+        }
+
+        .allocation-box-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .allocation-box-value {
+            font-size: 3.5rem;
+            font-weight: 700;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .allocation-box.risky .allocation-box-value {
+            color: var(--accent-bull);
+        }
+
+        .allocation-box.safe .allocation-box-value {
+            color: var(--accent-neutral);
+        }
+
+        /* Bucket Allocations */
+        .buckets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin: 2rem 0;
+        }
+
+        .bucket-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .bucket-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--accent-bull);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .bucket-card-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+        }
+
+        .bucket-card-value {
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--accent-bull);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        /* Indicator Cards */
+        .indicators-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+            margin: 2rem 0;
+        }
+
+        .indicator-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .indicator-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-bull), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .indicator-card:hover {
+            border-color: var(--accent-bull);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .indicator-card:hover::before {
+            opacity: 1;
+        }
+
+        .indicator-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .indicator-title {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--text-secondary);
+        }
+
+        .weight-badge {
+            display: inline-flex;
+            align-items: center;
+            background: var(--accent-bull);
+            color: var(--bg-primary);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 0.7rem;
+            box-shadow: 0 0 12px var(--glow-green);
+        }
+
+        .input-group {
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 400;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+            margin: 0.5rem 0;
+            transition: all 0.2s;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--accent-bull);
+            box-shadow: 0 0 0 3px var(--glow-green);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--bg-secondary);
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+            margin: 0.75rem 0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-bull);
+            box-shadow: 0 0 12px var(--glow-green);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px var(--glow-green);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-bull);
+            box-shadow: 0 0 12px var(--glow-green);
+            cursor: pointer;
+            border: none;
+        }
+
+        .data-link {
+            display: inline-block;
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--accent-bull);
+            text-decoration: none;
+            transition: all 0.2s ease;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .data-link:hover {
+            color: var(--accent-neutral);
+            transform: translateX(3px);
+        }
+
+        .score-display {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .score-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .score-value {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--accent-bull);
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 12px;
+            background: var(--bg-secondary);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 1rem;
+            border: 1px solid var(--border);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-bull), var(--accent-neutral));
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 12px var(--glow-green);
+        }
+
+        .info-detail {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            background: rgba(46, 204, 113, 0.05);
+            border-radius: 6px;
+            border-left: 3px solid var(--accent-bull);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* ETF Table */
+        .etf-section {
+            margin-top: 3rem;
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 2.5rem;
+        }
+
+        .etf-section h2 {
+            font-size: 1.8rem;
+            color: var(--accent-bull);
+            margin-bottom: 2rem;
+            text-align: center;
+            font-weight: 400;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1.5rem;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        thead {
+            background: var(--bg-card);
+        }
+
+        th {
+            padding: 1rem;
+            text-align: left;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            border-bottom: 2px solid var(--border);
+            font-weight: 500;
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+        }
+
+        tbody tr {
+            transition: all 0.2s;
+        }
+
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        .bucket-header {
+            background: var(--bg-card) !important;
+            font-weight: 700;
+            color: var(--accent-bull) !important;
+        }
+
+        .etf-weight {
+            font-weight: 700;
+            color: var(--accent-bull);
+            font-size: 1.1rem;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        /* Rebalancing Guide */
+        .rebalance-guide {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary));
+            border: 2px solid var(--accent-bull);
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin: 2rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .rebalance-guide::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 100% 0%, var(--glow-green), transparent 50%);
+            opacity: 0.1;
+            pointer-events: none;
+        }
+
+        .rebalance-guide h3 {
+            font-size: 1.6rem;
+            color: var(--accent-bull);
+            margin-bottom: 1.5rem;
+            font-weight: 600;
+        }
+
+        .rebalance-step {
+            background: var(--bg-secondary);
+            border-left: 4px solid var(--accent-bull);
+            padding: 1.5rem;
+            margin: 1rem 0;
+            border-radius: 8px;
+        }
+
+        .rebalance-step-number {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--accent-bull);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .rebalance-step p {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-bottom: 0.5rem;
+        }
+
+        .rebalance-step strong {
+            color: var(--text-primary);
+        }
+
+        .highlight-box {
+            background: rgba(46, 204, 113, 0.1);
+            border: 1px solid var(--accent-bull);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin: 1.5rem 0;
+        }
+
+        .highlight-box h4 {
+            color: var(--accent-bull);
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        .highlight-box p {
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; }
+            .score-hero-value { font-size: 3.5rem; }
+            .allocation-numbers { grid-template-columns: 1fr; }
+            .allocation-box-value { font-size: 2.5rem; }
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .indicators-section { grid-template-columns: 1fr; }
+            body { padding: 1rem; }
+        }
+
+        /* Loading Animation */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .updating {
+            animation: pulse 1s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Kontraciklički Alokator Portfelja</h1>
+            <p class="subtitle">Strategija dinamičke alokacije – Kupuj nisko, prodaj visoko</p>
+            
+            <div class="tab-nav">
+                <button class="tab-button active" onclick="showTab('dashboard')">
+                    📊 Dashboard
+                </button>
+                <button class="tab-button" onclick="showTab('indicators')">
+                    📈 Indikatori
+                </button>
+                <button class="tab-button" onclick="showTab('guide')">
+                    📖 Upute
+                </button>
+            </div>
+        </header>
+
+        <!-- Dashboard Tab -->
+        <div class="tab-content active" id="dashboardTab">
+            <div class="info-banner">
+                <h3>🎯 Filozofija strategije</h3>
+                <p>
+                    <strong>"U lošim vremenima, budi agresivniji; u dobrim vremenima, budi oprezniji."</strong> 
+                    Ovaj alat sistematski prilagođava tvoj portfelj na temelju ekonomskih indikatora, 
+                    valuacijskih metrika i tržišnog sentimenta kako bi kupio nisko i prodao visoko.
+                </p>
+                <p style="margin-top: 1rem;">
+                    <strong>Ključno:</strong> Strategija je dizajnirana za rebalansiranje <strong style="color: var(--accent-bull);">dodavanjem novih sredstava</strong>. 
+                    Prodaja postojećih pozicija preporučuje se <strong>samo u slučaju znatnog odstupanja</strong> (>10%) od ciljane alokacije.
+                </p>
+            </div>
+
+            <!-- Composite Score Hero -->
+            <div class="score-hero">
+                <div class="score-hero-label">Composite Fear Score</div>
+                <div class="score-hero-value" id="compositeScoreDisplay">0.32</div>
+                <div class="score-hero-description">
+                    Viši score = više straha na tržištu = bolja prilika za kupnju
+                </div>
+                
+                <div class="score-interpretation">
+                    <div class="score-marker">
+                        <div class="score-marker-value marker-greed">0.0 - 0.3</div>
+                        <div class="score-marker-label">Ekstremna pohlepa<br>Budi oprezan</div>
+                    </div>
+                    <div class="score-marker">
+                        <div class="score-marker-value marker-neutral">0.3 - 0.6</div>
+                        <div class="score-marker-label">Neutralno<br>Balansiraj</div>
+                    </div>
+                    <div class="score-marker">
+                        <div class="score-marker-value marker-fear">0.6 - 1.0</div>
+                        <div class="score-marker-label">Ekstreman strah<br>Agresivno kupuj</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Allocation Display -->
+            <div class="allocation-section">
+                <div class="allocation-header">
+                    <h2>Preporučena Alokacija Portfelja</h2>
+                </div>
+                
+                <div class="allocation-visual">
+                    <div class="alloc-risky" id="allocRiskyBar" style="width: 55%">
+                        <span id="allocRiskyText">55%</span>
+                    </div>
+                    <div class="alloc-safe" id="allocSafeBar" style="width: 45%">
+                        <span id="allocSafeText">45%</span>
+                    </div>
+                </div>
+
+                <div class="allocation-numbers">
+                    <div class="allocation-box risky">
+                        <div class="allocation-box-label">Rizična Imovina</div>
+                        <div class="allocation-box-value" id="riskyAllocation">55%</div>
+                    </div>
+                    <div class="allocation-box safe">
+                        <div class="allocation-box-label">Sigurna Imovina</div>
+                        <div class="allocation-box-value" id="safeAllocation">45%</div>
+                    </div>
+                </div>
+
+                <!-- Bucket Breakdown -->
+                <h3 style="text-align: center; color: var(--text-secondary); margin: 2.5rem 0 1.5rem 0; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.1em;">Detaljni Raspored</h3>
+                <div class="buckets-grid">
+                    <div class="bucket-card">
+                        <div class="bucket-card-label">Gotovina</div>
+                        <div class="bucket-card-value" id="cashAlloc">22.50%</div>
+                    </div>
+                    <div class="bucket-card">
+                        <div class="bucket-card-label">Obveznice</div>
+                        <div class="bucket-card-value" id="bondsAlloc">22.50%</div>
+                    </div>
+                    <div class="bucket-card">
+                        <div class="bucket-card-label">Dionice</div>
+                        <div class="bucket-card-value" id="stocksAlloc">35.75%</div>
+                    </div>
+                    <div class="bucket-card">
+                        <div class="bucket-card-label">Alternativna Imovina</div>
+                        <div class="bucket-card-value" id="altsAlloc">19.25%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ETF Table -->
+            <div class="etf-section">
+                <h2>📑 Precizna ETF Alokacija</h2>
+                <p style="text-align: center; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                    Detaljni popis ETF-ova sa točnim postocima za tvoj portfelj
+                </p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ETF Naziv</th>
+                            <th>Klasa Imovine</th>
+                            <th>Alokacija</th>
+                            <th>Kategorija</th>
+                        </tr>
+                    </thead>
+                    <tbody id="etfTableBody">
+                        <!-- Dinamički popunjeno -->
+                    </tbody>
+                </table>
+                <div style="margin-top: 1.5rem; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 1.1rem; color: var(--text-secondary);">
+                    <strong>Ukupna Alokacija:</strong> <span id="totalWeight" style="color: var(--accent-bull); font-weight: 700;">100.00%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicators Tab -->
+        <div class="tab-content" id="indicatorsTab">
+            <div class="info-banner">
+                <h3>📊 Ekonomski Indikatori</h3>
+                <p>
+                    Unesi trenutne vrijednosti svih indikatora. Linkovi vode direktno na izvore podataka (FRED, Multpl, itd.). 
+                </p>
+                <p style="margin-top: 1rem;">
+                    <strong>Ponderi indikatora u Composite Score-u:</strong> 
+                    Yield Curve (10%), Unemployment & Sahm (17.5%), Credit Spread (17.5%), Valuations (17.5%), 
+                    <strong style="color: var(--accent-bull);">ERP (22.5% - najvažniji!)</strong>, Sentiment (15%)
+                </p>
+            </div>
+
+            <div class="indicators-section">
+                <!-- Yield Curve -->
+                <div class="indicator-card">
+                    <div class="indicator-header">
+                        <div class="indicator-title">Krivulja Prinosa (10g - 2g)</div>
+                        <span class="weight-badge">10%</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="yieldCurve">Spread [bazni bodovi]:</label>
+                        <input type="number" id="yieldCurve" value="25" step="1">
+                        <a href="https://fred.stlouisfed.org/series/T10Y2Y" target="_blank" class="data-link">
+                            📊 FRED: T10Y2Y
+                        </a>
+                    </div>
+
+                    <div class="score-display">
+                        <div class="score-label">Fear Score</div>
+                        <div class="score-value" id="scoreYield">0.63</div>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressYield" style="width: 63%"></div>
+                    </div>
+                    <div class="info-detail">
+                        Inverzija = strah (prilika) • Strma krivulja = pohlepa (oprez)
+                    </div>
+                </div>
+
+                <!-- Unemployment & Sahm -->
+                <div class="indicator-card">
+                    <div class="indicator-header">
+                        <div class="indicator-title">Nezaposlenost & Sahm Pravilo</div>
+                        <span class="weight-badge">17.5%</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="unemployment">Stopa nezaposlenosti [%]:</label>
+                        <input type="number" id="unemployment" value="4.2" step="0.1" min="0" max="20">
+                        <a href="https://fred.stlouisfed.org/series/UNRATE" target="_blank" class="data-link">
+                            📊 FRED: UNRATE
+                        </a>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="sahmScore">Sahm Rule Score:</label>
+                        <input type="number" id="sahmScore" value="0.0" step="0.01" min="0" max="2.0">
+                        <a href="https://fred.stlouisfed.org/series/SAHMREALTIME" target="_blank" class="data-link">
+                            📊 FRED: SAHMREALTIME
+                        </a>
+                    </div>
+
+                    <div class="score-display">
+                        <div class="score-label">Fear Score</div>
+                        <div class="score-value" id="scoreUnemp">0.50</div>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressUnemp" style="width: 50%"></div>
+                    </div>
+                    <div class="info-detail">
+                        Niska nezaposlenost = pohlepa • Visoka = strah (prilika)
+                    </div>
+                </div>
+
+                <!-- Credit Spread -->
+                <div class="indicator-card">
+                    <div class="indicator-header">
+                        <div class="indicator-title">Kreditni Spread (High Yield)</div>
+                        <span class="weight-badge">17.5%</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="creditHY">High Yield Spread [bps]:</label>
+                        <input type="number" id="creditHY" value="350" step="1" min="0">
+                        <a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" class="data-link">
+                            📊 FRED: BAMLH0A0HYM2
+                        </a>
+                    </div>
+
+                    <div class="score-display">
+                        <div class="score-label">Fear Score</div>
+                        <div class="score-value" id="scoreCredit">0.45</div>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressCredit" style="width: 45%"></div>
+                    </div>
+                    <div class="info-detail">
+                        Široki spreadovi = strah (kupnja) • Uski = pohlepa (oprez)
+                    </div>
+                </div>
+
+                <!-- Valuations -->
+                <div class="indicator-card">
+                    <div class="indicator-header">
+                        <div class="indicator-title">Valuacije (Kombinirano)</div>
+                        <span class="weight-badge">17.5%</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="cape">Shiller CAPE omjer:</label>
+                        <input type="number" id="cape" value="32" step="0.1" min="0">
+                        <a href="https://www.multpl.com/shiller-pe" target="_blank" class="data-link">
+                            📊 Multpl: Shiller PE
+                        </a>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="forwardPE">Forward P/E omjer:</label>
+                        <input type="number" id="forwardPE" value="22" step="0.1" min="0">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="profitMargin">S&P 500 profitna marža [%]:</label>
+                        <input type="number" id="profitMargin" value="12.5" step="0.1" min="0" max="20">
+                        <a href="https://dqydj.com/sp-500-profit-margin/" target="_blank" class="data-link">
+                            📊 DQYDJ: Profit Margin
+                        </a>
+                    </div>
+
+                    <div class="score-display">
+                        <div class="score-label">Fear Score</div>
+                        <div class="score-value" id="scoreValuation">0.00</div>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressValuation" style="width: 0%"></div>
+                    </div>
+                    <div class="info-detail">
+                        50% CAPE + 30% Forward P/E + 20% Profitna marža
+                    </div>
+                </div>
+
+                <!-- ERP -->
+                <div class="indicator-card">
+                    <div class="indicator-header">
+                        <div class="indicator-title">Premija Rizika Dionica (ERP)</div>
+                        <span class="weight-badge">22.5%</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="earningsYield">S&P 500 Earnings Yield [%]:</label>
+                        <input type="number" id="earningsYield" value="3.8" step="0.1" min="0" max="20">
+                        <a href="https://en.macromicro.me/series/1636/us-sp500-earnings-yield" target="_blank" class="data-link">
+                            📊 Macromicro: Earnings Yield
+                        </a>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="realYield">10-godišnji realni prinos (TIPS) [%]:</label>
+                        <input type="number" id="realYield" value="2.1" step="0.1" min="-5" max="10">
+                        <a href="https://fred.stlouisfed.org/series/DFII10" target="_blank" class="data-link">
+                            📊 FRED: DFII10 (TIPS)
+                        </a>
+                    </div>
+
+                    <div class="info-detail">
+                        <strong>Trenutni ERP:</strong> <span id="erpValueDisplay" style="color: var(--accent-bull); font-weight: 700;">1.70%</span><br>
+                        <small>ERP = Earnings Yield - Realni prinos</small>
+                    </div>
+
+                    <div class="score-display">
+                        <div class="score-label">ERP Score</div>
+                        <div class="score-value" id="scoreERP">0.30</div>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressERP" style="width: 30%"></div>
+                    </div>
+                </div>
+
+                <!-- Sentiment -->
+                <div class="indicator-card">
+                    <div class="indicator-header">
+                        <div class="indicator-title">Tržišni Sentiment</div>
+                        <span class="weight-badge">15%</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="sentiment">Sentiment (0=Strah, 1=Pohlepa):</label>
+                        <input type="range" id="sentiment" min="0" max="1" step="0.01" value="0.7">
+                        <div style="text-align:center; margin:12px 0; font-weight:700; font-size:1.6rem; color:var(--accent-bull); font-family: 'IBM Plex Mono', monospace;" id="sentimentValue">0.70</div>
+                        <div style="display:flex; justify-content:space-between; margin-top:10px; font-weight:600; color:var(--text-secondary); font-size: 0.9rem;">
+                            <span>😨 Strah</span>
+                            <span>🤑 Pohlepa</span>
+                        </div>
+                    </div>
+
+                    <div class="score-display">
+                        <div class="score-label">Fear Score (invertirano)</div>
+                        <div class="score-value" id="scoreSentiment">0.30</div>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressSentiment" style="width: 30%"></div>
+                    </div>
+                    <div class="info-detail">
+                        Fear Score = 1 - Sentiment input
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Guide Tab -->
+        <div class="tab-content" id="guideTab">
+            <div class="rebalance-guide">
+                <h3>📖 Vodič za Rebalansiranje Portfelja</h3>
+                
+                <div class="rebalance-step">
+                    <div class="rebalance-step-number">Korak 1: Prikupljanje Podataka</div>
+                    <p>
+                        Unesi trenutne vrijednosti svih indikatora koristeći linkove dostupne uz svaki indikator. 
+                        Podaci se nalaze na FRED-u (Federal Reserve Economic Data), Multpl.com i drugim pouzdanim izvorima.
+                    </p>
+                </div>
+
+                <div class="rebalance-step">
+                    <div class="rebalance-step-number">Korak 2: Analiza Composite Score</div>
+                    <p>
+                        Pročitaj izračunati <strong>Composite Fear Score</strong>:
+                    </p>
+                    <ul style="margin-left: 1.5rem; margin-top: 0.5rem; line-height: 1.8; color: var(--text-secondary);">
+                        <li><strong style="color: var(--accent-bear);">0.0 - 0.3:</strong> Ekstremna pohlepa – Smanji rizik, budi oprezan</li>
+                        <li><strong style="color: var(--accent-neutral);">0.3 - 0.6:</strong> Neutralno tržište – Održavaj balans</li>
+                        <li><strong style="color: var(--accent-bull);">0.6 - 1.0:</strong> Ekstreman strah – Prilika za agresivnu kupnju</li>
+                    </ul>
+                </div>
+
+                <div class="rebalance-step">
+                    <div class="rebalance-step-number">Korak 3: Provjera Anti-Whipsaw Filtera</div>
+                    <p>
+                        <strong>Ključno pravilo:</strong> Rebalansiraj <strong>SAMO</strong> ako se nova alokacija razlikuje 
+                        <strong style="color: var(--accent-bull);">≥5%</strong> od trenutne alokacije.
+                    </p>
+                    <p style="margin-top: 0.5rem;">
+                        Ovo pravilo sprječava pretjerano česte transakcije i smanjuje troškove.
+                    </p>
+                </div>
+
+                <div class="rebalance-step">
+                    <div class="rebalance-step-number">Korak 4: Izvršavanje Rebalansa</div>
+                    <p>
+                        Koristi ETF tablicu za točne postotke svakoga ETF-a u portfelju.
+                    </p>
+                </div>
+
+                <div class="highlight-box">
+                    <h4>⚡ Metoda Rebalansiranja</h4>
+                    <p style="margin-bottom: 0.75rem;">
+                        <strong style="color: var(--accent-bull);">PRIORITET: Dodavanje novih sredstava</strong>
+                    </p>
+                    <p>
+                        Strategija je optimizirana za rebalansiranje <strong>dodavanjem novih sredstava</strong> u nedovoljno zastupljene pozicije. 
+                        Ovo minimizira troškove transakcija i porezne implikacije.
+                    </p>
+                    <p style="margin-top: 1rem;">
+                        <strong style="color: var(--accent-neutral);">Prodaja postojećih pozicija</strong> preporučuje se <strong>samo</strong> kada:
+                    </p>
+                    <ul style="margin-left: 1.5rem; margin-top: 0.5rem; line-height: 1.8;">
+                        <li>Odstupanje od ciljane alokacije prelazi <strong>10%</strong></li>
+                        <li>Nemaš nova sredstva za dodati</li>
+                        <li>Potrebno je značajno smanjenje rizika (npr. score pada ispod 0.2)</li>
+                    </ul>
+                </div>
+
+                <div class="highlight-box" style="border-color: var(--accent-neutral); background: rgba(243, 156, 18, 0.1);">
+                    <h4>📊 Formula Alokacije</h4>
+                    <p style="margin-bottom: 1rem;">
+                        <strong>Composite Score se računa sa ponderima:</strong>
+                    </p>
+                    <ul style="margin-left: 1.5rem; margin-bottom: 1rem; line-height: 1.8;">
+                        <li>Krivulja prinosa: <strong>10%</strong></li>
+                        <li>Nezaposlenost & Sahm: <strong>17.5%</strong></li>
+                        <li>Kreditni spread: <strong>17.5%</strong></li>
+                        <li>Valuacije: <strong>17.5%</strong></li>
+                        <li>ERP (Equity Risk Premium): <strong>22.5%</strong></li>
+                        <li>Sentiment: <strong>15%</strong></li>
+                    </ul>
+                    <p style="font-family: 'IBM Plex Mono', monospace; background: var(--bg-secondary); padding: 1rem; border-radius: 6px; margin-top: 1rem;">
+                        <strong>Ako Score ≤ 0.5:</strong><br>
+                        Risky % = 20 + (Score × 70)<br><br>
+                        <strong>Ako Score > 0.5:</strong><br>
+                        Risky % = 55 + ((Score - 0.5) × 50)
+                    </p>
+                    <p style="margin-top: 1rem;">
+                        <strong>Referentne vrijednosti:</strong>
+                    </p>
+                    <ul style="margin-left: 1.5rem; margin-top: 0.5rem; line-height: 1.8;">
+                        <li>Neutralan score (0.5) = <strong>55% Rizično / 45% Sigurno</strong></li>
+                        <li>Maksimalan strah (1.0) = <strong>80% Rizično / 20% Sigurno</strong></li>
+                        <li>Maksimalna pohlepa (0.0) = <strong>20% Rizično / 80% Sigurno</strong></li>
+                    </ul>
+                </div>
+
+                <div class="rebalance-step">
+                    <div class="rebalance-step-number">💡 Dodatni Savjeti</div>
+                    <ul style="margin-left: 1.5rem; margin-top: 0.5rem; line-height: 1.8; color: var(--text-secondary);">
+                        <li>Rebalansiraj <strong>mjesečno</strong> ili kvartalno - ne češće</li>
+                        <li>Vodi evidenciju prethodnih alokacija za praćenje promjena</li>
+                        <li>U periodima ekstremnog straha (score > 0.7), razmotri agresivnije dodavanje sredstava</li>
+                        <li>Ne paničari pri kratkoročnim fluktuacijama – fokusiraj se na dugoročnu strategiju</li>
+                        <li>Kombinuj sa Dollar Cost Averaging (DCA) za najbolje rezultate</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="info-banner" style="margin-top: 2rem;">
+                <h3>🔍 Pojašnjenje Indikatora i Pondera</h3>
+                <p><strong>Krivulja prinosa (10Y-2Y) - 10%:</strong> Razlika između 10-godišnjih i 2-godišnjih državnih obveznica. Inverzija (negativna vrijednost) često najavljuje recesiju.</p>
+                <p><strong>Nezaposlenost & Sahm Rule - 17.5%:</strong> Stopa nezaposlenosti i Sahm pravilo (signal recesije kada se 3-mjesečni prosjek poveća za 0.5% u odnosu na 12-mjesečni minimum).</p>
+                <p><strong>Kreditni spread - 17.5%:</strong> Razlika u prinosu između high-yield korporativnih i državnih obveznica. Široki spreadovi = strah na tržištu.</p>
+                <p><strong>Valuacije - 17.5%:</strong> CAPE ratio, Forward P/E i profitne marže mjere jeftininu ili skupoću tržišta.</p>
+                <p><strong>ERP (Equity Risk Premium) - 22.5%:</strong> Koliko više dionice obećavaju zaraditi u odnosu na sigurne obveznice. Najvažniji indikator!</p>
+                <p><strong>Sentiment - 15%:</strong> Subjektivna procjena raspoloženja na tržištu (Fear & Greed).</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching
+        function showTab(tabName) {
+            const tabs = ['dashboard', 'indicators', 'guide'];
+            tabs.forEach(tab => {
+                const tabContent = document.getElementById(tab + 'Tab');
+                const tabButton = document.querySelector(`[onclick="showTab('${tab}')"]`);
+                
+                if (tab === tabName) {
+                    tabContent.classList.add('active');
+                    tabButton.classList.add('active');
+                } else {
+                    tabContent.classList.remove('active');
+                    tabButton.classList.remove('active');
+                }
+            });
+        }
+
+        // ETF Proportions data
+        const etfUniverse = [
+            { name: "iShares € Cash", bucket: "cash", initialWeight: 15 },
+            { name: "iShares Physical Gold", bucket: "gold", initialWeight: 10 },
+            { name: "Xtrackers MSCI World ex USA", bucket: "international", initialWeight: 10 },
+            { name: "DBi Managed Futures", bucket: "trend", initialWeight: 9 },
+            { name: "Invesco EUR AAA CLO", bucket: "corporate", initialWeight: 5 },
+            { name: "iShares EUR Inflation Linked Gov", bucket: "inflation", initialWeight: 5 },
+            { name: "iShares S&P 500 Equal Weight", bucket: "us", initialWeight: 5 },
+            { name: "iShares USD Treasury 1-3y", bucket: "government", initialWeight: 5 },
+            { name: "VanEck Global Real Estate", bucket: "infrastructure", initialWeight: 5 },
+            { name: "Vanguard FTSE Emerging Markets", bucket: "emerging", initialWeight: 5 },
+            { name: "Vanguard Global Government Bond", bucket: "government", initialWeight: 5 },
+            { name: "Vanguard USD Corp Bond 1-3y", bucket: "corporate", initialWeight: 5 },
+            { name: "Vanguard USD Corporate Bond", bucket: "corporate", initialWeight: 5 },
+            { name: "WisdomTree Physical Bitcoin", bucket: "bitcoin", initialWeight: 5 },
+            { name: "Alerian Midstream Energy", bucket: "infrastructure", initialWeight: 3 },
+            { name: "VanEck Crypto & Blockchain", bucket: "bitcoin", initialWeight: 3 }
+        ];
+        
+        function calculateETFProportions() {
+            const totalWeight = etfUniverse.reduce((sum, etf) => sum + etf.initialWeight, 0);
+            return etfUniverse.map(etf => ({
+                ...etf,
+                proportion: etf.initialWeight / totalWeight
+            }));
+        }
+        
+        const etfProportions = calculateETFProportions();
+
+        // Input references
+        const inputs = {
+            yieldCurve: document.getElementById('yieldCurve'),
+            unemployment: document.getElementById('unemployment'),
+            sahmScore: document.getElementById('sahmScore'),
+            creditHY: document.getElementById('creditHY'),
+            cape: document.getElementById('cape'),
+            forwardPE: document.getElementById('forwardPE'),
+            profitMargin: document.getElementById('profitMargin'),
+            earningsYield: document.getElementById('earningsYield'),
+            realYield: document.getElementById('realYield'),
+            sentiment: document.getElementById('sentiment')
+        };
+
+        // Display references
+        const displays = {
+            compositeScore: document.getElementById('compositeScoreDisplay'),
+            riskyAllocation: document.getElementById('riskyAllocation'),
+            safeAllocation: document.getElementById('safeAllocation'),
+            allocRiskyBar: document.getElementById('allocRiskyBar'),
+            allocSafeBar: document.getElementById('allocSafeBar'),
+            allocRiskyText: document.getElementById('allocRiskyText'),
+            allocSafeText: document.getElementById('allocSafeText'),
+            cashAlloc: document.getElementById('cashAlloc'),
+            bondsAlloc: document.getElementById('bondsAlloc'),
+            stocksAlloc: document.getElementById('stocksAlloc'),
+            altsAlloc: document.getElementById('altsAlloc'),
+            scoreYield: document.getElementById('scoreYield'),
+            scoreUnemp: document.getElementById('scoreUnemp'),
+            scoreCredit: document.getElementById('scoreCredit'),
+            scoreValuation: document.getElementById('scoreValuation'),
+            scoreERP: document.getElementById('scoreERP'),
+            scoreSentiment: document.getElementById('scoreSentiment'),
+            progressYield: document.getElementById('progressYield'),
+            progressUnemp: document.getElementById('progressUnemp'),
+            progressCredit: document.getElementById('progressCredit'),
+            progressValuation: document.getElementById('progressValuation'),
+            progressERP: document.getElementById('progressERP'),
+            progressSentiment: document.getElementById('progressSentiment'),
+            sentimentValue: document.getElementById('sentimentValue'),
+            erpValueDisplay: document.getElementById('erpValueDisplay'),
+            etfTableBody: document.getElementById('etfTableBody'),
+            totalWeight: document.getElementById('totalWeight')
+        };
+
+        // Calculation functions (from original)
+        function calculateYieldScore(spread) {
+            spread = Math.max(-100, Math.min(200, spread));
+            if (spread <= -30) return 1.0;
+            if (spread >= 120) return 0.0;
+            if (spread <= 20) return 1 - (spread + 30) / 50;
+            return 0.5 * (1 - (spread - 20) / 100);
+        }
+
+        function calculateUnempScore(unemployment, sahmScore) {
+            unemployment = Math.max(0, Math.min(20, unemployment));
+            sahmScore = Math.max(0, Math.min(2, sahmScore));
+            
+            let baseScore;
+            if (unemployment <= 3.8) baseScore = 0.0;
+            else if (unemployment >= 7.5) baseScore = 1.0;
+            else baseScore = (unemployment - 3.8) / 3.7;
+            
+            let sahmBonus = 0.0;
+            if (sahmScore >= 0.5) {
+                sahmBonus = 0.3;
+            } else if (sahmScore >= 0.3) {
+                sahmBonus = (sahmScore - 0.3) / 0.2 * 0.3;
+            }
+            
+            return Math.min(1.0, baseScore + sahmBonus);
+        }
+
+        function calculateHYCreditScore(spread) {
+            spread = Math.max(0, Math.min(2000, spread));
+            if (spread <= 350) return 0.0;
+            if (spread >= 800) return 1.0;
+            if (spread <= 550) return (spread - 350) / 200 * 0.5;
+            return 0.5 + (spread - 550) / 250 * 0.5;
+        }
+        
+        function calculateCombinedCreditScore(creditIG, creditHY) {
+            return calculateHYCreditScore(creditHY);
+        }
+
+        function calculateCapeScore(cape) {
+            cape = Math.max(5, Math.min(50, cape));
+            if (cape <= 18) return 1.0;
+            if (cape >= 28) return 0.0;
+            return 1 - (cape - 18) / 10;
+        }
+        
+        function calculateForwardPEScore(forwardPE) {
+            forwardPE = Math.max(5, Math.min(40, forwardPE));
+            if (forwardPE <= 14) return 1.0;
+            if (forwardPE >= 22) return 0.0;
+            return 1 - (forwardPE - 14) / 8;
+        }
+        
+        function calculateProfitMarginScore(profitMargin) {
+            profitMargin = Math.max(0, Math.min(20, profitMargin));
+            if (profitMargin <= 9) return 1.0;
+            if (profitMargin >= 14) return 0.0;
+            return 1 - (profitMargin - 9) / 5;
+        }
+        
+        function calculateValuationScore(cape, forwardPE, profitMargin) {
+            const capeScore = calculateCapeScore(cape);
+            const forwardPEScore = calculateForwardPEScore(forwardPE);
+            const profitMarginScore = calculateProfitMarginScore(profitMargin);
+            return (capeScore * 0.5) + (forwardPEScore * 0.3) + (profitMarginScore * 0.2);
+        }
+
+        function calculateERPScore(earningsYield, realYield) {
+            earningsYield = Math.max(0, Math.min(20, earningsYield));
+            realYield = Math.max(-5, Math.min(10, realYield));
+            
+            const erp = earningsYield - realYield;
+            
+            if (erp >= 4.5) return 1.0;
+            if (erp <= 1.0) return 0.0;
+            if (erp <= 2.5) return (erp - 1.0) / 1.5 * 0.5;
+            return 0.5 + (erp - 2.5) / 2.0 * 0.5;
+        }
+
+        function calculateAllocation(compositeScore) {
+            if (compositeScore <= 0.5) {
+                return 20 + (compositeScore * 70);
+            } else {
+                return 55 + ((compositeScore - 0.5) * 50);
+            }
+        }
+
+        function calculateBucketAllocations(riskyPercent) {
+            const safePercent = 100 - riskyPercent;
+            
+            const cashPercent = safePercent * (0.65 - 0.35 * (riskyPercent - 20) / 60);
+            const bondsPercent = safePercent - cashPercent;
+            
+            const stocksPercent = riskyPercent * (0.35 + 0.30 * (riskyPercent - 20) / 60);
+            const alternativesPercent = riskyPercent - stocksPercent;
+            
+            return { 
+                cash: cashPercent, 
+                bonds: bondsPercent, 
+                stocks: stocksPercent, 
+                alternatives: alternativesPercent 
+            };
+        }
+
+        function mapETFToBucketCategory(bucket) {
+            const mapping = {
+                'cash': 'cash',
+                'corporate': 'bonds',
+                'inflation': 'bonds',
+                'government': 'bonds',
+                'international': 'stocks',
+                'us': 'stocks',
+                'emerging': 'stocks',
+                'gold': 'alternatives',
+                'bitcoin': 'alternatives',
+                'trend': 'alternatives',
+                'infrastructure': 'alternatives'
+            };
+            return mapping[bucket] || 'other';
+        }
+
+        function calculateETFAllocations(bucketWeights) {
+            const etfAllocations = [];
+            
+            const bucketGroups = {
+                cash: [],
+                bonds: [],
+                stocks: [],
+                alternatives: []
+            };
+            
+            etfProportions.forEach(etf => {
+                const category = mapETFToBucketCategory(etf.bucket);
+                if (bucketGroups[category]) {
+                    bucketGroups[category].push(etf);
+                }
+            });
+            
+            Object.keys(bucketGroups).forEach(category => {
+                const etfsInCategory = bucketGroups[category];
+                const categoryWeight = bucketWeights[category];
+                
+                const totalProportion = etfsInCategory.reduce((sum, etf) => sum + etf.proportion, 0);
+                
+                etfsInCategory.forEach(etf => {
+                    const etfWeight = (etf.proportion / totalProportion) * categoryWeight;
+                    
+                    const bucketLabels = {
+                        'cash': { category: 'Gotovina', assetClass: 'Cash' },
+                        'corporate': { category: 'Obveznice', assetClass: 'Corporate' },
+                        'inflation': { category: 'Obveznice', assetClass: 'Inflation' },
+                        'government': { category: 'Obveznice', assetClass: 'Government' },
+                        'international': { category: 'Dionice', assetClass: 'International' },
+                        'us': { category: 'Dionice', assetClass: 'US' },
+                        'emerging': { category: 'Dionice', assetClass: 'Emerging' },
+                        'gold': { category: 'Alternativna imovina', assetClass: 'Gold' },
+                        'bitcoin': { category: 'Alternativna imovina', assetClass: 'Bitcoin' },
+                        'trend': { category: 'Alternativna imovina', assetClass: 'Trend' },
+                        'infrastructure': { category: 'Alternativna imovina', assetClass: 'Infrastructure' }
+                    };
+                    
+                    const labels = bucketLabels[etf.bucket] || { category: 'Ostalo', assetClass: etf.bucket };
+                    
+                    etfAllocations.push({
+                        name: etf.name,
+                        bucket: etf.bucket,
+                        category: labels.category,
+                        assetClass: labels.assetClass,
+                        weight: etfWeight
+                    });
+                });
+            });
+            
+            return etfAllocations;
+        }
+
+        function renderETFTable(etfAllocations) {
+            displays.etfTableBody.innerHTML = '';
+            
+            const categories = {
+                'Gotovina': [],
+                'Obveznice': [],
+                'Dionice': [],
+                'Alternativna imovina': []
+            };
+            
+            etfAllocations.forEach(etf => {
+                if (categories[etf.category]) {
+                    categories[etf.category].push(etf);
+                }
+            });
+            
+            Object.keys(categories).forEach(categoryName => {
+                if (categories[categoryName].length > 0) {
+                    const categoryTotal = categories[categoryName].reduce((sum, etf) => sum + etf.weight, 0);
+                    
+                    const headerRow = document.createElement('tr');
+                    headerRow.className = 'bucket-header';
+                    headerRow.innerHTML = `<td colspan="4"><strong>${categoryName} (Ukupno: ${categoryTotal.toFixed(2)}%)</strong></td>`;
+                    displays.etfTableBody.appendChild(headerRow);
+                    
+                    categories[categoryName].forEach(etf => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${etf.name}</td>
+                            <td>${etf.assetClass}</td>
+                            <td class="etf-weight">${etf.weight.toFixed(2)}%</td>
+                            <td>${etf.category}</td>
+                        `;
+                        displays.etfTableBody.appendChild(row);
+                    });
+                }
+            });
+        }
+
+        function updateCalculations() {
+            // Add updating animation
+            displays.compositeScore.classList.add('updating');
+            
+            const values = {
+                yieldCurve: parseFloat(inputs.yieldCurve.value) || 0,
+                unemployment: parseFloat(inputs.unemployment.value) || 0,
+                sahmScore: parseFloat(inputs.sahmScore.value) || 0,
+                creditHY: parseFloat(inputs.creditHY.value) || 0,
+                cape: parseFloat(inputs.cape.value) || 0,
+                forwardPE: parseFloat(inputs.forwardPE.value) || 0,
+                profitMargin: parseFloat(inputs.profitMargin.value) || 0,
+                earningsYield: parseFloat(inputs.earningsYield.value) || 0,
+                realYield: parseFloat(inputs.realYield.value) || 0,
+                sentimentRaw: parseFloat(inputs.sentiment.value) || 0
+            };
+            
+            const sentimentFearScore = 1 - values.sentimentRaw;
+            displays.sentimentValue.textContent = values.sentimentRaw.toFixed(2);
+            
+            const scores = {
+                yield: calculateYieldScore(values.yieldCurve),
+                unemp: calculateUnempScore(values.unemployment, values.sahmScore),
+                credit: calculateCombinedCreditScore(0, values.creditHY),
+                valuation: calculateValuationScore(values.cape, values.forwardPE, values.profitMargin),
+                erp: calculateERPScore(values.earningsYield, values.realYield),
+                sentiment: sentimentFearScore
+            };
+            
+            // Update individual scores
+            displays.scoreYield.textContent = scores.yield.toFixed(3);
+            displays.scoreUnemp.textContent = scores.unemp.toFixed(3);
+            displays.scoreCredit.textContent = scores.credit.toFixed(3);
+            displays.scoreValuation.textContent = scores.valuation.toFixed(3);
+            displays.scoreERP.textContent = scores.erp.toFixed(3);
+            displays.scoreSentiment.textContent = scores.sentiment.toFixed(3);
+            
+            displays.progressYield.style.width = `${scores.yield * 100}%`;
+            displays.progressUnemp.style.width = `${scores.unemp * 100}%`;
+            displays.progressCredit.style.width = `${scores.credit * 100}%`;
+            displays.progressValuation.style.width = `${scores.valuation * 100}%`;
+            displays.progressERP.style.width = `${scores.erp * 100}%`;
+            displays.progressSentiment.style.width = `${scores.sentiment * 100}%`;
+            
+            // Calculate composite score with new weights:
+            // Yield: 10%, Unemployment: 17.5%, Credit: 17.5%, Valuation: 17.5%, ERP: 22.5%, Sentiment: 15%
+            const composite = (0.10 * scores.yield) + 
+                            (0.175 * scores.unemp) + 
+                            (0.175 * scores.credit) + 
+                            (0.175 * scores.valuation) + 
+                            (0.225 * scores.erp) + 
+                            (0.15 * scores.sentiment);
+            displays.compositeScore.textContent = composite.toFixed(3);
+            
+            // Calculate allocations
+            const riskyPercent = calculateAllocation(composite);
+            const safePercent = 100 - riskyPercent;
+            
+            displays.riskyAllocation.textContent = `${Math.round(riskyPercent)}%`;
+            displays.safeAllocation.textContent = `${Math.round(safePercent)}%`;
+            
+            displays.allocRiskyBar.style.width = `${riskyPercent}%`;
+            displays.allocSafeBar.style.width = `${safePercent}%`;
+            displays.allocRiskyText.textContent = `${riskyPercent.toFixed(1)}%`;
+            displays.allocSafeText.textContent = `${safePercent.toFixed(1)}%`;
+            
+            // Calculate bucket allocations
+            const bucketWeights = calculateBucketAllocations(riskyPercent);
+            displays.cashAlloc.textContent = `${bucketWeights.cash.toFixed(2)}%`;
+            displays.bondsAlloc.textContent = `${bucketWeights.bonds.toFixed(2)}%`;
+            displays.stocksAlloc.textContent = `${bucketWeights.stocks.toFixed(2)}%`;
+            displays.altsAlloc.textContent = `${bucketWeights.alternatives.toFixed(2)}%`;
+            
+            // Calculate and render ETF allocations
+            const etfAllocations = calculateETFAllocations(bucketWeights);
+            renderETFTable(etfAllocations);
+            
+            const totalAllocation = etfAllocations.reduce((sum, etf) => sum + etf.weight, 0);
+            displays.totalWeight.textContent = `${totalAllocation.toFixed(2)}%`;
+            
+            // Update ERP display
+            const erp = values.earningsYield - values.realYield;
+            displays.erpValueDisplay.textContent = `${erp.toFixed(2)}%`;
+            
+            // Remove updating animation
+            setTimeout(() => {
+                displays.compositeScore.classList.remove('updating');
+            }, 500);
+        }
+
+        // Event listeners
+        Object.values(inputs).forEach(input => {
+            if (input) input.addEventListener('input', updateCalculations);
+        });
+
+        // Initial calculation
+        document.addEventListener('DOMContentLoaded', updateCalculations);
+    </script>
+</body>
+</html>
